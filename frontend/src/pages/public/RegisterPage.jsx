@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Sprout, ShoppingBag, UserPlus } from 'lucide-react'
+import { Sprout, ShoppingBag, UserPlus, FileCheck2, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useLanguage } from '../../context/LanguageContext'
 import { useToast } from '../../context/ToastContext'
@@ -30,6 +30,8 @@ export default function RegisterPage() {
     farm_address: '',
     address: '',
   })
+  const [land1bFile, setLand1bFile] = useState(null)
+  const [aadhaarFile, setAadhaarFile] = useState(null)
 
   const setField = (key, val) => setForm((prev) => ({ ...prev, [key]: val }))
 
@@ -45,22 +47,38 @@ export default function RegisterPage() {
       setError('Password must be at least 8 characters long.')
       return
     }
+    if (role === 'farmer') {
+      if (!land1bFile) {
+        const msg = '1B Land Record document is mandatory to create a farmer account.'
+        setError(msg)
+        toast.error(msg)
+        return
+      }
+      if (!aadhaarFile) {
+        const msg = 'Aadhaar Card document is mandatory to create a farmer account.'
+        setError(msg)
+        toast.error(msg)
+        return
+      }
+    }
 
     setSubmitting(true)
     try {
       let user
       if (role === 'farmer') {
-        user = await registerFarmer({
-          full_name: form.full_name,
-          email: form.email,
-          mobile_number: form.mobile_number,
-          password: form.password,
-          confirm_password: form.confirm_password,
-          state: form.state,
-          district: form.district,
-          village: form.village,
-          farm_address: form.farm_address,
-        })
+        const fd = new FormData()
+        fd.append('full_name', form.full_name)
+        fd.append('email', form.email)
+        fd.append('mobile_number', form.mobile_number)
+        fd.append('password', form.password)
+        fd.append('confirm_password', form.confirm_password)
+        fd.append('state', form.state)
+        fd.append('district', form.district)
+        fd.append('village', form.village)
+        fd.append('farm_address', form.farm_address)
+        fd.append('land_1b_document', land1bFile)
+        fd.append('aadhaar_document', aadhaarFile)
+        user = await registerFarmer(fd)
       } else {
         user = await registerCustomer({
           full_name: form.full_name,
@@ -243,6 +261,53 @@ export default function RegisterPage() {
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-green-600 focus:outline-none text-sm"
                   placeholder="Survey number, road, landmark"
                 />
+              </div>
+
+              <div className="p-4 rounded-2xl bg-green-50/80 border border-green-200 space-y-4">
+                <div className="flex items-start gap-2.5 text-green-900">
+                  <ShieldCheck className="w-5 h-5 text-green-700 shrink-0 mt-0.5" />
+                  <p className="text-xs font-medium leading-relaxed">{t.auth.mandatoryDocsHint}</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                      {t.auth.land1bDoc} <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="file"
+                      required
+                      accept=".pdf,image/jpeg,image/png,image/webp"
+                      onChange={(e) => setLand1bFile(e.target.files?.[0] || null)}
+                      className="block w-full text-xs text-slate-600 file:mr-2.5 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-green-700 file:text-white hover:file:bg-green-800 cursor-pointer"
+                    />
+                    {land1bFile && (
+                      <p className="text-[11px] text-green-800 font-semibold mt-1 flex items-center gap-1 truncate">
+                        <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                        {land1bFile.name}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                      {t.auth.aadhaarDoc} <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="file"
+                      required
+                      accept=".pdf,image/jpeg,image/png,image/webp"
+                      onChange={(e) => setAadhaarFile(e.target.files?.[0] || null)}
+                      className="block w-full text-xs text-slate-600 file:mr-2.5 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-green-700 file:text-white hover:file:bg-green-800 cursor-pointer"
+                    />
+                    {aadhaarFile && (
+                      <p className="text-[11px] text-green-800 font-semibold mt-1 flex items-center gap-1 truncate">
+                        <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                        {aadhaarFile.name}
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
             </>
           ) : (

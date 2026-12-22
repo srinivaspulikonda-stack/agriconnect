@@ -128,7 +128,7 @@ class OrderStatusHistory(TimestampMixin, Base):
     )
     status: Mapped[str] = mapped_column(String(20), nullable=False)
     changed_by: Mapped[int] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+        Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 

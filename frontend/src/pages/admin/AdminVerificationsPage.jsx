@@ -28,9 +28,10 @@ export default function AdminVerificationsPage() {
     load(statusFilter)
   }, [statusFilter])
 
-  const openDocument = async (verificationId) => {
+  const openDocument = async (verificationId, docType = 'aadhaar') => {
     try {
       const response = await api.get(`/verification/${verificationId}/document`, {
+        params: { doc_type: docType },
         responseType: 'blob',
       })
       const url = URL.createObjectURL(response.data)
@@ -97,16 +98,28 @@ export default function AdminVerificationsPage() {
                   </p>
                 </div>
 
-                {v.has_identity_document && (
-                  <button
-                    type="button"
-                    onClick={() => openDocument(v.id)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-green-700 text-green-800 hover:bg-green-50 text-xs font-bold"
-                  >
-                    <FileText className="w-4 h-4" />
-                    Inspect Identity Document
-                  </button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {v.has_identity_document && (
+                    <button
+                      type="button"
+                      onClick={() => openDocument(v.id, 'aadhaar')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-green-700 text-green-800 hover:bg-green-50 text-xs font-bold"
+                    >
+                      <FileText className="w-4 h-4" />
+                      Inspect Aadhaar
+                    </button>
+                  )}
+                  {v.has_land_1b_document && (
+                    <button
+                      type="button"
+                      onClick={() => openDocument(v.id, 'land_1b')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-700 text-emerald-800 hover:bg-emerald-50 text-xs font-bold"
+                    >
+                      <FileText className="w-4 h-4" />
+                      Inspect 1B Land Record
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">

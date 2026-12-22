@@ -110,11 +110,21 @@ export default function Footer() {
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-green-500 shrink-0" />
-                <span>support@smartfarmerconnect.org</span>
+                <a
+                  href="mailto:srinivaspulikonda7997@gmail.com"
+                  className="hover:text-green-400 transition-colors break-all"
+                >
+                  srinivaspulikonda7997@gmail.com
+                </a>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-green-500 shrink-0" />
-                <span>+91 1800-425-AGRI</span>
+                <a
+                  href="tel:+917680925216"
+                  className="hover:text-green-400 transition-colors"
+                >
+                  Toll-Free / Complaints: +91 7680925216
+                </a>
               </li>
             </ul>
           </div>

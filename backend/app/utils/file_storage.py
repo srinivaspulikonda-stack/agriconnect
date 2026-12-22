@@ -74,12 +74,29 @@ def _configure_cloudinary() -> None:
     )
 
 
+def _get_supabase_client():
+    from supabase import create_client
+
+    settings = get_settings()
+    return create_client(settings.SUPABASE_URL.strip(), settings.SUPABASE_SERVICE_ROLE_KEY.strip())
+
+
 async def save_public_image(file: UploadFile, folder: str) -> str:
     settings = get_settings()
     data = await file.read()
-    ext, _ = _validate_image_bytes(data, settings.MAX_IMAGE_SIZE_MB)
+    ext, mime_type = _validate_image_bytes(data, settings.MAX_IMAGE_SIZE_MB)
 
     safe_folder = "".join(ch for ch in folder if ch.isalnum() or ch in ("-", "_")) or "general"
+
+    if settings.is_supabase_storage_configured:
+        sb = _get_supabase_client()
+        storage_path = f"{safe_folder}/{uuid.uuid4().hex}.{ext}"
+        sb.storage.from_(settings.SUPABASE_PUBLIC_BUCKET).upload(
+            storage_path,
+            data,
+            file_options={"content-type": mime_type},
+        )
+        return sb.storage.from_(settings.SUPABASE_PUBLIC_BUCKET).get_public_url(storage_path)
 
     if settings.is_cloudinary_configured:
         import cloudinary.uploader
@@ -108,6 +125,16 @@ async def save_private_verification_doc(file: UploadFile) -> Tuple[str, str]:
     settings = get_settings()
     data = await file.read()
     ext, mime_type = _validate_document_bytes(data, settings.MAX_DOC_SIZE_MB)
+
+    if settings.is_supabase_storage_configured:
+        sb = _get_supabase_client()
+        storage_path = f"{uuid.uuid4().hex}.{ext}"
+        sb.storage.from_(settings.SUPABASE_PRIVATE_BUCKET).upload(
+            storage_path,
+            data,
+            file_options={"content-type": mime_type},
+        )
+        return (f"supabase_private://{settings.SUPABASE_PRIVATE_BUCKET}/{storage_path}", mime_type)
 
     if settings.is_cloudinary_configured:
         import cloudinary.uploader
@@ -155,3 +182,14 @@ def get_private_cloudinary_signed_url(storage_ref: str) -> str:
         secure=True,
     )
     return url
+
+
+def get_private_supabase_signed_url(storage_ref: str, expires_in: int = 120) -> str:
+    sb = _get_supabase_client()
+    without_scheme = storage_ref.replace("supabase_private://", "", 1)
+    bucket, path = without_scheme.split("/", 1)
+    res = sb.storage.from_(bucket).create_signed_url(path, expires_in)
+    signed_url = res.get("signedURL") or res.get("signedUrl") or res.get("signed_url")
+    if not signed_url:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unable to generate signed document URL.")
+    return signed_url

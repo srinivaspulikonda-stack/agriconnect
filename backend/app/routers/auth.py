@@ -1,13 +1,21 @@
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import or_, select
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies.auth import get_current_user
-from app.models import Cart, CustomerProfile, FarmerProfile, PasswordResetToken, User
+from app.models import (
+    Cart,
+    CustomerProfile,
+    FarmerProfile,
+    FarmerVerification,
+    PasswordResetToken,
+    User,
+)
 from app.schemas.auth import (
     ChangePasswordRequest,
     CustomerRegisterRequest,
@@ -28,7 +36,9 @@ from app.security.auth_security import (
     hash_reset_token,
     verify_password,
 )
+from app.services.notifications import create_notification
 from app.services.serializers import serialize_user
+from app.utils.file_storage import save_private_verification_doc
 from app.utils.rate_limit import rate_limit_dependency
 
 
@@ -54,8 +64,53 @@ def _ensure_unique_user(db: Session, email: str, mobile_number: str) -> None:
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(rate_limit_dependency("register", 15, 60))],
 )
-def register_farmer(payload: FarmerRegisterRequest, db: Session = Depends(get_db)):
+async def register_farmer(
+    full_name: str = Form(...),
+    email: str = Form(...),
+    mobile_number: str = Form(...),
+    password: str = Form(...),
+    confirm_password: str = Form(...),
+    state: str = Form(...),
+    district: str = Form(...),
+    village: str = Form(...),
+    farm_address: str = Form(...),
+    aadhaar_document: UploadFile = File(...),
+    land_1b_document: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    try:
+        payload = FarmerRegisterRequest(
+            full_name=full_name,
+            email=email,
+            mobile_number=mobile_number,
+            password=password,
+            confirm_password=confirm_password,
+            state=state,
+            district=district,
+            village=village,
+            farm_address=farm_address,
+        )
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=exc.errors(),
+        )
+
+    if not aadhaar_document.filename:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Aadhaar card document is mandatory for farmer registration.",
+        )
+    if not land_1b_document.filename:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="1B land record document is mandatory for farmer registration.",
+        )
+
     _ensure_unique_user(db, payload.email, payload.mobile_number)
+
+    aadhaar_ref, aadhaar_mime = await save_private_verification_doc(aadhaar_document)
+    land_1b_ref, land_1b_mime = await save_private_verification_doc(land_1b_document)
 
     user = User(
         full_name=payload.full_name.strip(),
@@ -76,10 +131,42 @@ def register_farmer(payload: FarmerRegisterRequest, db: Session = Depends(get_db
         district=payload.district.strip(),
         village=payload.village.strip(),
         farm_address=payload.farm_address.strip(),
-        verification_status="not_submitted",
+        verification_status="pending",
         is_verified=False,
     )
     db.add(profile)
+    db.flush()
+
+    verification = FarmerVerification(
+        farmer_profile_id=profile.id,
+        farmer_name=payload.full_name.strip(),
+        mobile_number=payload.mobile_number,
+        farm_location=payload.farm_address.strip(),
+        village=payload.village.strip(),
+        district=payload.district.strip(),
+        farming_experience="Provided at registration",
+        type_of_farming="Agricultural Produce",
+        identity_document_ref=aadhaar_ref,
+        identity_document_mime=aadhaar_mime,
+        land_1b_document_ref=land_1b_ref,
+        land_1b_document_mime=land_1b_mime,
+        farm_photo_urls=[],
+        status="pending",
+        submitted_at=datetime.now(timezone.utc),
+    )
+    db.add(verification)
+
+    admins = db.scalars(select(User).where(User.role == "admin", User.is_active.is_(True))).all()
+    for admin in admins:
+        create_notification(
+            db,
+            user_id=admin.id,
+            notif_type="verification_submitted",
+            title="New Farmer Verification Request",
+            message=f"{user.full_name} ({profile.district}) registered with Aadhaar and 1B land documents for review.",
+            link_url="/admin/verifications",
+        )
+
     db.commit()
 
     user = db.scalar(

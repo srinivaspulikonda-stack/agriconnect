@@ -29,25 +29,10 @@ def test_full_platform_workflows(client):
     disease_cat_id = next(c["id"] for c in post_cats if c["name"] == "Crop Diseases")
 
     # 2. Registration validation & Auth (Farmer + Customer + Admin)
-    bad_pw = client.post(
+    # Missing mandatory 1B and Aadhaar documents blocked
+    missing_docs = client.post(
         f"{API}/auth/register/farmer",
-        json={
-            "full_name": "Ramesh Kumar",
-            "email": "ramesh@farm.in",
-            "mobile_number": "9876543210",
-            "password": "weak",
-            "confirm_password": "weak",
-            "state": "Andhra Pradesh",
-            "district": "Guntur",
-            "village": "Mangalagiri",
-            "farm_address": "Survey 42, Green Road",
-        },
-    )
-    assert bad_pw.status_code == 422
-
-    farmer_reg = client.post(
-        f"{API}/auth/register/farmer",
-        json={
+        data={
             "full_name": "Ramesh Kumar",
             "email": "ramesh@farm.in",
             "mobile_number": "9876543210",
@@ -59,9 +44,70 @@ def test_full_platform_workflows(client):
             "farm_address": "Survey 42, Green Road",
         },
     )
+    assert missing_docs.status_code == 422
+
+    bad_pw = client.post(
+        f"{API}/auth/register/farmer",
+        data={
+            "full_name": "Ramesh Kumar",
+            "email": "ramesh@farm.in",
+            "mobile_number": "9876543210",
+            "password": "weak",
+            "confirm_password": "weak",
+            "state": "Andhra Pradesh",
+            "district": "Guntur",
+            "village": "Mangalagiri",
+            "farm_address": "Survey 42, Green Road",
+        },
+        files=[
+            ("aadhaar_document", ("aadhaar.pdf", make_test_pdf_bytes(), "application/pdf")),
+            ("land_1b_document", ("land_1b.pdf", make_test_pdf_bytes(), "application/pdf")),
+        ],
+    )
+    assert bad_pw.status_code == 422
+
+    bad_file = client.post(
+        f"{API}/auth/register/farmer",
+        data={
+            "full_name": "Ramesh Kumar",
+            "email": "ramesh@farm.in",
+            "mobile_number": "9876543210",
+            "password": "Farmer@123",
+            "confirm_password": "Farmer@123",
+            "state": "Andhra Pradesh",
+            "district": "Guntur",
+            "village": "Mangalagiri",
+            "farm_address": "Survey 42, Green Road",
+        },
+        files=[
+            ("aadhaar_document", ("evil.pdf", b"not-a-pdf", "application/pdf")),
+            ("land_1b_document", ("land_1b.pdf", make_test_pdf_bytes(), "application/pdf")),
+        ],
+    )
+    assert bad_file.status_code == 400
+
+    farmer_reg = client.post(
+        f"{API}/auth/register/farmer",
+        data={
+            "full_name": "Ramesh Kumar",
+            "email": "ramesh@farm.in",
+            "mobile_number": "9876543210",
+            "password": "Farmer@123",
+            "confirm_password": "Farmer@123",
+            "state": "Andhra Pradesh",
+            "district": "Guntur",
+            "village": "Mangalagiri",
+            "farm_address": "Survey 42, Green Road",
+        },
+        files=[
+            ("aadhaar_document", ("aadhaar.pdf", make_test_pdf_bytes(), "application/pdf")),
+            ("land_1b_document", ("land_1b.pdf", make_test_png_bytes(), "image/png")),
+        ],
+    )
     assert farmer_reg.status_code == 201
     farmer_token = farmer_reg.json()["access_token"]
     farmer_id = farmer_reg.json()["user"]["id"]
+    assert farmer_reg.json()["user"]["verification_status"] == "pending"
 
     # Duplicate email & mobile blocked
     dup_email = client.post(
@@ -227,11 +273,13 @@ def test_full_platform_workflows(client):
     ver_id = submit_ver.json()["id"]
     assert submit_ver.json()["status"] == "pending"
 
-    # Private document access control
+    # Private document access control (Aadhaar & 1B)
     assert client.get(f"{API}/verification/{ver_id}/document").status_code == 401
     assert client.get(f"{API}/verification/{ver_id}/document", headers=auth_headers(cust_token)).status_code == 403
-    assert client.get(f"{API}/verification/{ver_id}/document", headers=auth_headers(farmer_token)).status_code == 200
-    assert client.get(f"{API}/verification/{ver_id}/document", headers=auth_headers(admin_token)).status_code == 200
+    assert client.get(f"{API}/verification/{ver_id}/document?doc_type=aadhaar", headers=auth_headers(farmer_token)).status_code == 200
+    assert client.get(f"{API}/verification/{ver_id}/document?doc_type=land_1b", headers=auth_headers(farmer_token)).status_code == 200
+    assert client.get(f"{API}/verification/{ver_id}/document?doc_type=aadhaar", headers=auth_headers(admin_token)).status_code == 200
+    assert client.get(f"{API}/verification/{ver_id}/document?doc_type=land_1b", headers=auth_headers(admin_token)).status_code == 200
 
     # Admin rejects first -> farmer notified -> farmer resubmits -> admin approves
     rej_res = client.patch(

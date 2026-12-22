@@ -1,12 +1,13 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.database import SessionLocal
+from app.database import get_db
 from app.routers import (
     admin,
     auth,
@@ -73,10 +74,6 @@ app.include_router(admin.router, prefix=api_prefix)
 
 
 @app.get(f"{api_prefix}/health", tags=["Health"])
-def health_check():
-    db = SessionLocal()
-    try:
-        db.execute(text("SELECT 1"))
-        return {"status": "ok", "database": "connected", "app": settings.APP_NAME}
-    finally:
-        db.close()
+def health_check(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    return {"status": "ok", "database": "connected", "app": settings.APP_NAME}

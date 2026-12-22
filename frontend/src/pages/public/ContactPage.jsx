@@ -44,15 +44,25 @@ export default function ContactPage() {
             <div className="flex items-start gap-3">
               <Mail className="w-5 h-5 text-green-700 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold text-slate-900">Support Email</p>
-                <p className="text-slate-600">support@smartfarmerconnect.org</p>
+                <p className="font-semibold text-slate-900">Support &amp; Complaints Email</p>
+                <a
+                  href="mailto:srinivaspulikonda7997@gmail.com"
+                  className="text-green-700 font-medium hover:underline break-all"
+                >
+                  srinivaspulikonda7997@gmail.com
+                </a>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Phone className="w-5 h-5 text-green-700 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold text-slate-900">Farmer Helpline</p>
-                <p className="text-slate-600">+91 1800-425-AGRI</p>
+                <p className="font-semibold text-slate-900">Toll-Free / Complaints Helpline</p>
+                <a
+                  href="tel:+917680925216"
+                  className="text-green-700 font-medium hover:underline"
+                >
+                  +91 7680925216
+                </a>
               </div>
             </div>
           </div>

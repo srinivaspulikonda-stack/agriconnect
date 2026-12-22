@@ -24,6 +24,7 @@ export default function FarmerVerificationPage() {
     type_of_farming: '',
   })
   const [identityDoc, setIdentityDoc] = useState(null)
+  const [land1bDoc, setLand1bDoc] = useState(null)
   const [farmPhotos, setFarmPhotos] = useState([])
 
   const loadVerification = async () => {
@@ -50,10 +51,11 @@ export default function FarmerVerificationPage() {
     loadVerification()
   }, [])
 
-  const handleViewOwnDocument = async () => {
+  const handleViewOwnDocument = async (docType = 'aadhaar') => {
     if (!verification?.id) return
     try {
       const response = await api.get(`/verification/${verification.id}/document`, {
+        params: { doc_type: docType },
         responseType: 'blob',
       })
       const blobUrl = URL.createObjectURL(response.data)
@@ -66,7 +68,11 @@ export default function FarmerVerificationPage() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!verification?.has_identity_document && !identityDoc) {
-      toast.error('Please upload your identity verification document (PDF, JPG, or PNG).')
+      toast.error('Please upload your Aadhaar verification document (PDF, JPG, or PNG).')
+      return
+    }
+    if (!verification?.has_land_1b_document && !land1bDoc) {
+      toast.error('Please upload your 1B land record document (PDF, JPG, or PNG).')
       return
     }
     setSubmitting(true)
@@ -74,7 +80,10 @@ export default function FarmerVerificationPage() {
       const fd = new FormData()
       Object.entries(form).forEach(([k, v]) => fd.append(k, v))
       if (identityDoc) {
-        fd.append('identity_document', identityDoc)
+        fd.append('aadhaar_document', identityDoc)
+      }
+      if (land1bDoc) {
+        fd.append('land_1b_document', land1bDoc)
       }
       Array.from(farmPhotos).forEach((photo) => {
         fd.append('farm_photos', photo)
@@ -82,6 +91,7 @@ export default function FarmerVerificationPage() {
       const { data } = await api.post('/verification/submit', fd)
       setVerification(data)
       setIdentityDoc(null)
+      setLand1bDoc(null)
       setFarmPhotos([])
       await refreshUser()
       toast.success('Verification request submitted for administrator review.')
@@ -148,24 +158,37 @@ export default function FarmerVerificationPage() {
         </div>
       )}
 
-      {verification?.has_identity_document && (
-        <div className="agri-card p-4 flex items-center justify-between">
+      {(verification?.has_identity_document || verification?.has_land_1b_document) && (
+        <div className="agri-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <FileText className="w-5 h-5 text-green-700" />
+            <FileText className="w-5 h-5 text-green-700 shrink-0" />
             <div>
-              <p className="text-sm font-semibold text-slate-900">Submitted Identity Document</p>
+              <p className="text-sm font-semibold text-slate-900">Submitted Verification Documents</p>
               <p className="text-xs text-slate-500">
                 Stored securely (never publicly exposed). Visible only to you and administrators.
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleViewOwnDocument}
-            className="px-4 py-2 rounded-xl border border-green-700 text-green-800 hover:bg-green-50 text-xs font-bold"
-          >
-            View Document
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {verification?.has_identity_document && (
+              <button
+                type="button"
+                onClick={() => handleViewOwnDocument('aadhaar')}
+                className="px-3.5 py-2 rounded-xl border border-green-700 text-green-800 hover:bg-green-50 text-xs font-bold"
+              >
+                View Aadhaar
+              </button>
+            )}
+            {verification?.has_land_1b_document && (
+              <button
+                type="button"
+                onClick={() => handleViewOwnDocument('land_1b')}
+                className="px-3.5 py-2 rounded-xl border border-emerald-700 text-emerald-800 hover:bg-emerald-50 text-xs font-bold"
+              >
+                View 1B Record
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -255,21 +278,40 @@ export default function FarmerVerificationPage() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1">
-              Identity Verification Document (PDF, JPG, PNG — Max 10MB)
-            </label>
-            <input
-              type="file"
-              accept=".pdf,image/png,image/jpeg,image/webp"
-              onChange={(e) => setIdentityDoc(e.target.files?.[0] || null)}
-              className="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-800 hover:file:bg-green-100"
-            />
-            {verification?.has_identity_document && (
-              <p className="text-xs text-slate-500 mt-1">
-                Leave blank to keep your previously uploaded document, or choose a new file to replace it.
-              </p>
-            )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">
+                Aadhaar Card Document (PDF, JPG, PNG — Max 10MB)
+              </label>
+              <input
+                type="file"
+                accept=".pdf,image/png,image/jpeg,image/webp"
+                onChange={(e) => setIdentityDoc(e.target.files?.[0] || null)}
+                className="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-800 hover:file:bg-green-100"
+              />
+              {verification?.has_identity_document && (
+                <p className="text-xs text-slate-500 mt-1">
+                  Leave blank to keep existing Aadhaar, or choose a file to replace.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">
+                1B Land Record Document (PDF, JPG, PNG — Max 10MB)
+              </label>
+              <input
+                type="file"
+                accept=".pdf,image/png,image/jpeg,image/webp"
+                onChange={(e) => setLand1bDoc(e.target.files?.[0] || null)}
+                className="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-800 hover:file:bg-green-100"
+              />
+              {verification?.has_land_1b_document && (
+                <p className="text-xs text-slate-500 mt-1">
+                  Leave blank to keep existing 1B record, or choose a file to replace.
+                </p>
+              )}
+            </div>
           </div>
 
           <div>

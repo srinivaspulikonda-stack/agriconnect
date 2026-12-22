@@ -140,6 +140,8 @@ class FarmerVerification(TimestampMixin, Base):
     type_of_farming: Mapped[str] = mapped_column(String(120), nullable=False)
     identity_document_ref: Mapped[str] = mapped_column(String(500), nullable=False)
     identity_document_mime: Mapped[str] = mapped_column(String(100), nullable=False)
+    land_1b_document_ref: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    land_1b_document_mime: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     farm_photo_urls: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     status: Mapped[str] = mapped_column(
         String(20), default="pending", nullable=False, index=True
@@ -147,7 +149,7 @@ class FarmerVerification(TimestampMixin, Base):
     rejection_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     admin_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     reviewed_by: Mapped[Optional[int]] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     reviewed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

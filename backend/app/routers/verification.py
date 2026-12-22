@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
@@ -14,6 +14,7 @@ from app.services.notifications import create_notification
 from app.services.serializers import serialize_verification
 from app.utils.file_storage import (
     get_private_cloudinary_signed_url,
+    get_private_supabase_signed_url,
     resolve_private_doc_path,
     save_private_verification_doc,
     save_public_image,
@@ -48,6 +49,8 @@ async def submit_verification(
     farming_experience: str = Form(..., min_length=1, max_length=100),
     type_of_farming: str = Form(..., min_length=2, max_length=120),
     identity_document: Optional[UploadFile] = File(None),
+    aadhaar_document: Optional[UploadFile] = File(None),
+    land_1b_document: Optional[UploadFile] = File(None),
     farm_photos: List[UploadFile] = File(default=[]),
     current_user: User = Depends(require_role("farmer")),
     db: Session = Depends(get_db),
@@ -67,15 +70,27 @@ async def submit_verification(
         )
 
     existing = fp.verification
-    if identity_document and identity_document.filename:
-        doc_ref, doc_mime = await save_private_verification_doc(identity_document)
+    aadhaar_file = aadhaar_document if (aadhaar_document and aadhaar_document.filename) else identity_document
+    if aadhaar_file and aadhaar_file.filename:
+        doc_ref, doc_mime = await save_private_verification_doc(aadhaar_file)
     elif existing and existing.identity_document_ref:
         doc_ref = existing.identity_document_ref
         doc_mime = existing.identity_document_mime
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Identity verification document is required.",
+            detail="Aadhaar identity verification document is required.",
+        )
+
+    if land_1b_document and land_1b_document.filename:
+        land_ref, land_mime = await save_private_verification_doc(land_1b_document)
+    elif existing and existing.land_1b_document_ref:
+        land_ref = existing.land_1b_document_ref
+        land_mime = existing.land_1b_document_mime
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="1B land record document is required.",
         )
 
     uploaded_photos: List[str] = []
@@ -99,6 +114,8 @@ async def submit_verification(
         existing.type_of_farming = type_of_farming.strip()
         existing.identity_document_ref = doc_ref
         existing.identity_document_mime = doc_mime
+        existing.land_1b_document_ref = land_ref
+        existing.land_1b_document_mime = land_mime
         if uploaded_photos:
             existing.farm_photo_urls = uploaded_photos
         existing.status = "pending"
@@ -119,6 +136,8 @@ async def submit_verification(
             type_of_farming=type_of_farming.strip(),
             identity_document_ref=doc_ref,
             identity_document_mime=doc_mime,
+            land_1b_document_ref=land_ref,
+            land_1b_document_mime=land_mime,
             farm_photo_urls=uploaded_photos,
             status="pending",
             submitted_at=now,
@@ -150,6 +169,7 @@ async def submit_verification(
 @router.get("/{verification_id}/document")
 def download_verification_document(
     verification_id: int,
+    doc_type: Literal["aadhaar", "land_1b"] = Query("aadhaar"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -169,10 +189,23 @@ def download_verification_document(
             detail="You are not authorized to access this verification document.",
         )
 
-    ref = verification.identity_document_ref
+    if doc_type == "land_1b":
+        ref = verification.land_1b_document_ref
+        mime = verification.land_1b_document_mime or "application/pdf"
+    else:
+        ref = verification.identity_document_ref
+        mime = verification.identity_document_mime
+
+    if not ref:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Requested document has not been uploaded.")
+
+    if ref.startswith("supabase_private://"):
+        signed_url = get_private_supabase_signed_url(ref)
+        return RedirectResponse(url=signed_url)
+
     if ref.startswith("cloudinary_auth://"):
         signed_url = get_private_cloudinary_signed_url(ref)
         return RedirectResponse(url=signed_url)
 
     path = resolve_private_doc_path(ref)
-    return FileResponse(path=str(path), media_type=verification.identity_document_mime)
+    return FileResponse(path=str(path), media_type=mime)

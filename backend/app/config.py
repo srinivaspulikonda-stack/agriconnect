@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     CLOUDINARY_API_KEY: str = ""
     CLOUDINARY_API_SECRET: str = ""
 
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
+    SUPABASE_PUBLIC_BUCKET: str = "agri-media"
+    SUPABASE_PRIVATE_BUCKET: str = "private-verifications"
+
     LOCAL_PUBLIC_UPLOAD_DIR: str = "storage/public"
     LOCAL_PRIVATE_DOC_DIR: str = "storage/private_docs"
     MAX_IMAGE_SIZE_MB: int = 5
@@ -53,6 +58,13 @@ class Settings(BaseSettings):
             self.CLOUDINARY_CLOUD_NAME.strip()
             and self.CLOUDINARY_API_KEY.strip()
             and self.CLOUDINARY_API_SECRET.strip()
+        )
+
+    @property
+    def is_supabase_storage_configured(self) -> bool:
+        return bool(
+            self.SUPABASE_URL.strip()
+            and self.SUPABASE_SERVICE_ROLE_KEY.strip()
         )
 
     @property

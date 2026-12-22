@@ -33,7 +33,7 @@ class Conversation(TimestampMixin, Base):
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     product_id: Mapped[Optional[int]] = mapped_column(
-        Integer, ForeignKey("products.id", ondelete="SET NULL"), nullable=True
+        Integer, ForeignKey("products.id", ondelete="SET NULL"), nullable=True, index=True
     )
     last_message_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -81,7 +81,7 @@ class Review(TimestampMixin, Base):
         Integer, ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True
     )
     order_item_id: Mapped[Optional[int]] = mapped_column(
-        Integer, ForeignKey("order_items.id", ondelete="SET NULL"), nullable=True
+        Integer, ForeignKey("order_items.id", ondelete="SET NULL"), nullable=True, index=True
     )
     customer_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
@@ -143,7 +143,7 @@ class Report(TimestampMixin, Base):
         String(20), default="pending", nullable=False
     )  # pending | reviewed | resolved | dismissed
     resolved_by: Mapped[Optional[int]] = mapped_column(
-        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     resolution_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 

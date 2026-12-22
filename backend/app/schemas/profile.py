@@ -81,6 +81,8 @@ class VerificationOut(BaseModel):
     type_of_farming: str
     has_identity_document: bool
     identity_document_mime: Optional[str] = None
+    has_land_1b_document: bool = False
+    land_1b_document_mime: Optional[str] = None
     farm_photo_urls: List[str] = []
     status: str
     rejection_reason: Optional[str] = None
