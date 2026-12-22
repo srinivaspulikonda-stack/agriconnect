@@ -435,7 +435,7 @@ def seed_extra_data() -> None:
             recalculate_farmer_rating(db, fu.id)
 
         post_cats = {c.name: c for c in db.scalars(select(PostCategory)).all()}
-        for author_email, cat_name, title, desc, with_img in EXTRA_POSTS:
+        for author_email, cat_name, title, desc, with_img, comment_text in EXTRA_POSTS:
             author, _ = farmers_by_email[author_email]
             existing_post = db.scalar(
                 select(CommunityPost).where(CommunityPost.author_id == author.id, CommunityPost.title == title)
@@ -461,7 +461,7 @@ def seed_extra_data() -> None:
                 PostComment(
                     post_id=post.id,
                     author_id=farmers_by_email["harish.farmer@agri.in"][0].id if author_email != "harish.farmer@agri.in" else farmers_by_email["saraswathi.farmer@agri.in"][0].id,
-                    content="Practical tip! We observed strong results with this schedule in our district too.",
+                    content=comment_text,
                     is_active=True,
                 )
             )
